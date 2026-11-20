@@ -5,6 +5,7 @@ import { returnGuidance } from './core/navigation';
 import { anchorWaypoints, type AnchoredWaypoint } from './core/waypoints';
 import './style.css';
 import { demoGpx } from './demo';
+import { parseGpx } from './core/gpx';
 import { hashFile, listTracks, saveTrack, saveTracks, deleteTrack } from './adapters/storage';
 import { BrowserLocation } from './adapters/location';
 import { Guidance } from './core/navigation';
@@ -273,12 +274,17 @@ $('#apply-settings').addEventListener('click',()=>{
 $('#clear-keys').addEventListener('click',()=>{saveMapSettings(sessionStorage,{token:'',tiandituKey:'',basemap:'none',labels:true});$('#amap-key').value='';$('#amap-security').value='';$('#token').value='';$('#tdt-key').value='';$('#settings-dialog').close();void switchMode('2d',true);toast('地图凭据已清除，本地轨迹不受影响。');});
 
 let worker:Worker|undefined, cancelReject:((reason:Error)=>void)|undefined, importGeneration=0;
+function parseOnMain(xml:string,filename:string):Track[]{ return parseGpx(xml,filename); }
 function parseAsync(xml:string,filename:string):Promise<Track[]>{
   return new Promise((resolve,reject)=>{
-    const w=new Worker(new URL('./parse.worker.ts',import.meta.url),{type:'module'});worker=w;cancelReject=reject;
-    const timer=setTimeout(()=>{w.terminate();if(worker===w)worker=undefined;reject(new Error('解析超时，请分轨导入。'));},30000);
+    let w:Worker;
+    try{ w=new Worker(new URL('./parse.worker.ts',import.meta.url),{type:'module'}); }
+    catch{ console.warn('[parse] worker 创建失败，主线程回退解析'); try{ resolve(parseOnMain(xml,filename)); }catch(e){ reject(e as Error); } return; }
+    worker=w;cancelReject=reject;
+    const fallback=()=>{ if(worker===w)worker=undefined; console.warn('[parse] worker 不可用，主线程回退解析'); try{ resolve(parseOnMain(xml,filename)); }catch(e){ reject(e as Error); } };
+    const timer=setTimeout(()=>{ w.terminate(); fallback(); },2500);
     w.onmessage=e=>{clearTimeout(timer);w.terminate();if(worker===w){worker=undefined;cancelReject=undefined;}if(e.data.error)reject(new Error(e.data.error));else resolve(e.data.tracks);};
-    w.onerror=()=>{clearTimeout(timer);w.terminate();if(worker===w)worker=undefined;reject(new Error('解析进程启动失败，请刷新后重试。'));};
+    w.onerror=()=>{clearTimeout(timer);w.terminate();fallback();};
     cancelReject=reason=>{clearTimeout(timer);w.terminate();reject(reason);};w.postMessage({xml,filename});
   });
 }
