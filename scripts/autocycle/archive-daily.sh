@@ -65,8 +65,14 @@ PUSH_URL="origin"
 [ -n "$ARCH_TOKEN" ] && PUSH_URL="https://x-access-token:${ARCH_TOKEN}@${REMOTE_URL#https://}"
 
 # 远端 HEAD 查询（ls-remote 不依赖本地跟踪引用，规避根因 c 的 refspec 缺失）
+# R-020 修复：ls-remote 输出重定向到临时文件（而非管道），消除「git-remote-https 孤儿持管 → awk 等 EOF 永不返回」
+#   的无限挂起（原 `timeout git ls-remote | awk` 已 3 次挂起：11-17/11-20/11-21）。现 timeout 60 杀 git 主进程后
+#   awk 读文件即刻返回；孤儿 git-remote-https 写入已删除临时文件后自然退出，不阻塞任何调用。
 remote_head() {
-  timeout 60 "$GIT" -c http.version=HTTP/1.1 ls-remote "$PUSH_URL" "refs/heads/${BRANCH}" 2>/dev/null | awk '{print $1}'
+  local tmp="/tmp/archive-remote-head-$$"
+  timeout 60 "${GIT[@]}" ls-remote "$PUSH_URL" "refs/heads/${BRANCH}" >"$tmp" 2>/dev/null
+  awk '{print $1}' "$tmp" 2>/dev/null
+  rm -f "$tmp"
 }
 LOCAL_HEAD=$("$GIT" rev-parse HEAD)
 REMOTE_HEAD=$(remote_head)
