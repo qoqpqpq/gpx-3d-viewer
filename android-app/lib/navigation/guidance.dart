@@ -14,7 +14,7 @@ List<double> localXY(TrackPoint point, LocationFix fix) {
   final lat = radians(point.lat);
   final lon = radians(point.lon - fix.lon);
   // 简化 Web Mercator 近似
-  final x = fix.lon * 111320.0 * cos(lat0) + lon * 111320.0 * cos(lat0) - fix.lon * 111320.0 * cos(lat0);
+  final x = fix.lon * 111320.0 * math.cos(lat0) + lon * 111320.0 * math.cos(lat0) - fix.lon * 111320.0 * math.cos(lat0);
   final y = lat * 110574.0 - lat0 * 110574.0;
   return [x, y];
 }

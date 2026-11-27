@@ -2,6 +2,7 @@
 /// 最小闭环：定位 → 匹配 → 偏航告警
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -42,6 +43,22 @@ class _GuidancePageState extends State<GuidancePage> {
   final _methodChannel = MethodChannel('ridgeline/navigation');
   final _eventChannel = EventChannel('ridgeline/location');
   late final StreamSubscription _locationSubscription;
+
+  // 桌面 Web 预览（webview_flutter 4.x 控制器 API）
+  WebViewController? _webController;
+
+  WebViewController _ensureWebController() {
+    _webController ??= WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'RidgelineBridge',
+        onMessageReceived: (JavaScriptMessage message) {
+          debugPrint('WebView message: ${message.message}');
+        },
+      )
+      ..loadRequest(Uri.parse('http://127.0.0.1:5173/'));
+    return _webController!;
+  }
   
   // 状态
   Track? _track;
@@ -176,7 +193,9 @@ class _GuidancePageState extends State<GuidancePage> {
   /// 播放偏航告警
   Future<void> _playAlert() async {
     try {
-      await SystemChannels.platform.invokeMethod('ridgeline/playAlert');
+      // B-11 修复：此前走 SystemChannels.platform（Flutter 内置平台通道），
+      // 而 playAlert 注册在自定义通道 ridgeline/navigation，调用到不了原生侧 → 告警静默丢失。
+      await _methodChannel.invokeMethod('playAlert');
     } catch (_) {
       // 忽略播放失败
     }
@@ -381,18 +400,7 @@ class _GuidancePageState extends State<GuidancePage> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: WebView(
-                initialUrl: 'http://127.0.0.1:5173/',
-                javascriptMode: JavascriptMode.unrestricted,
-                onWebViewCreated: (controller) {
-                  controller.addJavaScriptChannel(
-                    'RidgelineBridge',
-                    onMessageReceived: (message) {
-                      print('WebView message: ${message.message}');
-                    },
-                  );
-                },
-              ),
+              child: WebViewWidget(controller: _ensureWebController()),
             ),
             Positioned(
               top: 16,

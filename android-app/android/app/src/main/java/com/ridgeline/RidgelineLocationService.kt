@@ -43,15 +43,19 @@ class RidgelineLocationService : Service() {
         
         var eventSink: EventChannel.EventSink? = null
         var flutterEngine: FlutterEngine? = null
+
+        /** 运行中服务实例（供 MainActivity 持有真实引用，修复偏航告警链路断裂）。onCreate 赋值、onDestroy 清空。 */
+        var instance: RidgelineLocationService? = null
     }
 
     private lateinit var fusedClient: FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
-    private var isRunning = false
+    var isRunning = false
     private var alertPlayer: AlertPlayer? = null
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         fusedClient = LocationServices.getFusedLocationProviderClient(this)
         alertPlayer = AlertPlayer(this)
         setupLocationCallback()
@@ -200,6 +204,7 @@ class RidgelineLocationService : Service() {
 
     override fun onDestroy() {
         stopLocationUpdates()
+        instance = null
         super.onDestroy()
     }
 }

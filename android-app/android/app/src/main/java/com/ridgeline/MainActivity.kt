@@ -37,7 +37,6 @@ class MainActivity : FlutterActivity() {
     }
 
     private var methodChannel: MethodChannel? = null
-    private var locationService: RidgelineLocationService? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -107,11 +106,12 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
             }
             "playAlert" -> {
-                locationService?.handleMethodCall(MethodCall("playAlert", null))
+                // B-11 修复：改用服务真实实例引用（此前字段从未赋值，偏航告警静默丢失）
+                RidgelineLocationService.instance?.handleMethodCall(MethodCall("playAlert", null))
                 result.success(true)
             }
             "getLocationServiceState" -> {
-                result.success(locationService?.isRunning ?: false)
+                result.success(RidgelineLocationService.instance?.isRunning ?: false)
             }
             else -> {
                 result.notImplemented()
