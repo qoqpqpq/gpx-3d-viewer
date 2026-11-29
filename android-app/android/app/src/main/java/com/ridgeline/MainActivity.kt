@@ -1,10 +1,10 @@
 package com.ridgeline
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -25,14 +25,31 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterActivity() {
 
-    private val locationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            startLocationService()
-            methodChannel?.invokeMethod("onPermissionGranted", null)
-        } else {
-            methodChannel?.invokeMethod("onPermissionDenied", "位置权限被拒绝")
+    companion object {
+        private const val LOCATION_PERMISSION_REQUEST_CODE = 100
+    }
+
+    private fun requestLocationPermission() {
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+            LOCATION_PERMISSION_REQUEST_CODE
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startLocationService()
+                methodChannel?.invokeMethod("onPermissionGranted", null)
+            } else {
+                methodChannel?.invokeMethod("onPermissionDenied", "位置权限被拒绝")
+            }
         }
     }
 
@@ -81,7 +98,7 @@ class MainActivity : FlutterActivity() {
                 methodChannel?.invokeMethod("showPermissionRationale", "需要位置权限才能提供路线引导服务")
             }
             
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            requestLocationPermission()
         } else {
             // 权限已授予，可以启动服务
             startLocationService()
@@ -123,8 +140,8 @@ class MainActivity : FlutterActivity() {
      * 检查定位权限是否已授予
      */
     private fun checkLocationPermissionGranted(): Boolean {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-            == PackageManager.PERMISSION_GRANTED
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
     /**

@@ -36,10 +36,10 @@ import io.flutter.plugin.common.MethodChannel
 class RidgelineLocationService : Service() {
 
     companion object {
-        const CHANNEL_ID = "ridgeline_location"
-        const NOTIFICATION_ID = 1001
-        const METHOD_CHANNEL = "ridgeline/navigation"
-        const EVENT_CHANNEL = "ridgeline/location"
+        const val CHANNEL_ID = "ridgeline_location"
+        const val NOTIFICATION_ID = 1001
+        const val METHOD_CHANNEL = "ridgeline/navigation"
+        const val EVENT_CHANNEL = "ridgeline/location"
         
         var eventSink: EventChannel.EventSink? = null
         var flutterEngine: FlutterEngine? = null
