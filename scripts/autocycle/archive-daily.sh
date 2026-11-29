@@ -102,7 +102,13 @@ else
   fi
 fi
 
-jq '.consecutive_push_failures=0' "$STATE" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+# 归档成功：记录 last_archive_run（修复 R-018 残留根因 c：成功分支此前只清零
+# consecutive_push_failures，从不刷新 last_archive_run，致该字段长期停留在历史值）
+# 同 R-018 根因 b：写 last_archive_run 而非 last_run，避免污染 PM 轮状态机
+jq '.consecutive_push_failures=0
+    | .last_archive_run.status="completed"
+    | .last_archive_run.cycle=(.current_cycle // 0)
+    | .last_archive_run.finished_at=(now|todateiso8601)' "$STATE" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 log "归档完成。"
 
 # 磁盘水位 (CHARTER §6.4)
