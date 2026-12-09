@@ -95,7 +95,7 @@ function choose(record:StoredTrack){
   sessionStorage.setItem('route-id',record.track.id);
   const t=record.track;
   $('#route-name').textContent=t.name;
-  $('#route-meta').textContent=`${t.demo?'合成演示 · ':''}${t.stats.count.toLocaleString()} 个轨迹点　/　${t.segments.length} 个分段　/　${t.waypoints.length} 个航点`;
+  $('#route-meta').textContent=`${t.demo?'合成演示 · ':''}${t.stats.count.toLocaleString()} 个轨迹点　/　${t.segments.length} 个分段　/　${t.waypoints.length} 个航点　·　${t.kind==='route'?'GPX ROUTE':'GPX TRACK'}`;
   $('#route-kind').textContent=t.kind==='route'?'GPX ROUTE':'GPX TRACK';
   $('#distance').innerHTML=`${km(t.stats.distance)} <small>km</small>`;
   $('#ascent').innerHTML=`${elevation(t.stats.ascent)} <small>m</small>`;
