@@ -10,15 +10,44 @@ export class RouteMap {
   private center = { x: 0, y: 0 }; private origin: GeoPoint = { lat: 0, lon: 0 };
   private selected?: GeoPoint; private live?: GeoPoint;
   private drag?: { x: number; y: number; px: number; py: number; moved: boolean };
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinch?: { dist: number; zoom: number };
+  private pinched = false;
   constructor(private canvas: HTMLCanvasElement, private onSelect: (meter: number, segment: number) => void) {
     this.ctx = canvas.getContext('2d')!;
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 0.88 : 1.14); }, { passive: false });
-    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); this.drag = { x: e.offsetX, y: e.offsetY, px: this.pan.x, py: this.pan.y, moved: false }; });
-    canvas.addEventListener('pointermove', e => { if (!this.drag) return; if (Math.hypot(e.offsetX - this.drag.x, e.offsetY - this.drag.y) > 4) this.drag.moved = true; this.pan = { x: this.drag.px + e.offsetX - this.drag.x, y: this.drag.py + e.offsetY - this.drag.y }; this.draw(); });
-    canvas.addEventListener('pointerup', e => { if (this.drag && !this.drag.moved) this.pick(e.offsetX, e.offsetY); this.drag = undefined; });
-    canvas.addEventListener('pointercancel', () => { this.drag = undefined; });
+    canvas.addEventListener('pointerdown', e => {
+      canvas.setPointerCapture(e.pointerId);
+      const fresh = this.pointers.size === 0;
+      this.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      if (this.pointers.size === 2) { this.pinch = { dist: this.pointerDist(), zoom: this.zoom }; this.pinched = true; this.drag = undefined; return; }
+      if (fresh) this.pinched = false;
+      this.drag = { x: e.offsetX, y: e.offsetY, px: this.pan.x, py: this.pan.y, moved: false };
+    });
+    canvas.addEventListener('pointermove', e => {
+      const p = this.pointers.get(e.pointerId);
+      if (p) { p.x = e.offsetX; p.y = e.offsetY; }
+      if (this.pinch && this.pointers.size >= 2) {
+        const d = this.pointerDist();
+        if (d > 0 && this.pinch.dist > 0) { this.zoomBy((this.pinch.zoom * d / this.pinch.dist) / this.zoom); this.pinch.zoom = this.zoom; this.pinched = true; }
+        return;
+      }
+      if (!this.drag) return;
+      if (Math.hypot(e.offsetX - this.drag.x, e.offsetY - this.drag.y) > 4) this.drag.moved = true;
+      this.pan = { x: this.drag.px + e.offsetX - this.drag.x, y: this.drag.py + e.offsetY - this.drag.y };
+      this.draw();
+    });
+    canvas.addEventListener('pointerup', e => {
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinch = undefined;
+      if (!this.pinched && this.drag && !this.drag.moved) this.pick(e.offsetX, e.offsetY);
+      const rest = this.pointers.size === 1 ? this.pointers.values().next().value : undefined;
+      this.drag = rest ? { x: rest.x, y: rest.y, px: this.pan.x, py: this.pan.y, moved: true } : undefined;
+    });
+    canvas.addEventListener('pointercancel', () => { this.pointers.clear(); this.pinch = undefined; this.drag = undefined; });
   }
+  private pointerDist() { const [a, b] = [...this.pointers.values()]; return a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0; }
   setTrack(track: Track) {
     this.track = track; this.lines = track.segments.map(s => simplifyLine(s, Math.max(10, Math.floor(10000/track.segments.length))));
     this.origin = track.segments[0][0];

@@ -4,6 +4,43 @@
 @media(max-width:1200px){.workspace{grid-template-columns:222px minmax(0,1fr)}.brand{width:188px}.topbar{padding:0 22px}.main{padding:24px 20px 15px}.library{padding:25px 12px}.route-item-text strong{max-width:123px;font-size:10px}.explore-grid{grid-template-columns:minmax(0,1fr) 222px;gap:12px}.guidance-card{padding:15px 13px}.metric{gap:8px}.metric>svg{width:19px;height:19px}.metric strong{font-size:22px}.map-toolbar{padding:0 8px}.segmented button{padding:7px 7px}.map-settings{font-size:9px}.route-heading h1{font-size:24px}.demo-tag{bottom:27px;font-size:7px;left:18px;right:auto}}
 @media(max-width:960px){.explore-grid{grid-template-columns:minmax(0,1fr)}.guidance-card{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}.panel-title,.panel-description{grid-column:1/3}.panel-description{margin:0}.guidance-status{grid-column:1;grid-row:3/6;margin:0}.progress-stats{grid-column:2}.progress-track{margin:0;grid-column:2}.simulation-controls{grid-column:2;margin:0}.device-note{grid-column:1/3;margin:0}.secondary-button{margin:0}.map-stage{height:390px}.map-settings{font-size:10px}.metrics{padding:16px 0}.metric>svg{display:none}.metric strong{font-size:20px}.metric:last-child strong{font-size:15px}.profile-heading h2 span{display:none}.top-title{font-size:12px}.build-badge{display:none}.profile-footer{flex-wrap:wrap}}
 @media(max-width:700px){.topbar{height:66px;padding:0 17px;gap:15px}.brand{width:auto;font-size:20px;gap:8px}.brand-symbol{width:33px;height:33px}.brand-en{font-size:7px}.top-title{display:none}.top-actions{gap:10px}.avatar{display:none}.workspace{display:block}.library{padding:15px 17px;border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 135px;gap:12px}.library-heading{padding:0}.library-heading h2{font-size:12px}.library-heading>span{margin-right:auto;margin-left:10px}.import-button{height:35px;font-size:11px}.library-note,.library-footer,.text-button{display:none}.route-list{grid-column:1/3;flex-direction:row;overflow:auto;gap:8px}.route-item{width:205px;min-width:205px;padding:10px}.route-thumb{width:28px;height:32px}.route-item-text strong{max-width:140px}.route-item-text small{display:none}.route-item-text>span{margin-bottom:0}.main{padding:22px 17px 16px}.route-heading{margin-bottom:20px}.route-heading h1{font-size:22px}.route-meta{font-size:9px}.route-actions{gap:0}.route-actions .icon-button{width:28px}.metrics{grid-template-columns:repeat(3,1fr);row-gap:18px;padding:18px 0}.metric:nth-child(3){border:0}.metric:nth-child(4){grid-column:1/2}.metric:nth-child(5){grid-column:2/4;justify-content:flex-start;padding-left:30px}.metric>div>span{font-size:9px}.metric strong{font-size:23px}.metric:last-child strong{font-size:21px}.map-stage{height:370px}.profile-card{padding:17px 14px 12px}.profile-heading{margin-bottom:13px}.quality{font-size:8px;gap:7px}.main-footer>span:last-child{display:none}.guidance-card{gap:12px 13px}.guidance-status{display:flex;flex-direction:column;justify-content:center}.profile-footer{font-size:7px}.map-label{font-size:8px;left:12px;top:14px}.map-hint{font-size:8px}.connection{font-size:9px}}
+@media(max-width:520px){
+html,body{overflow-x:hidden}
+.topbar{height:56px;padding:0 12px;gap:8px}
+.brand{font-size:17px;gap:6px}
+.brand-symbol{width:26px;height:26px}
+.brand-en{display:none}
+.connection{display:none}
+.top-actions{gap:8px}
+.icon-button{width:38px;height:38px}
+.route-actions{gap:6px}
+.route-actions .icon-button{width:38px}
+.main{padding:14px 12px 12px}
+.library{grid-template-columns:1fr;padding:13px 12px;gap:10px}
+.library-controls{grid-column:1/2;flex-direction:column;align-items:stretch;margin:8px 0 4px}
+.library-controls .search-field{width:100%}
+#sort-routes{width:100%}
+.import-button{grid-column:1/2;justify-self:start;height:36px}
+.route-list{grid-column:1/2;gap:8px}
+.route-item{width:168px;min-width:168px;padding:9px}
+.route-item-text strong{max-width:102px}
+.route-heading{gap:8px;flex-wrap:wrap}
+.route-heading h1{font-size:19px;line-height:1.3}
+.route-meta{font-size:9px}
+.metrics{grid-template-columns:repeat(3,1fr);row-gap:14px;padding:14px 8px}
+.metric strong{font-size:19px}
+.metric:last-child strong{font-size:18px}
+.metric:nth-child(5){grid-column:2/4;justify-content:flex-start;padding-left:22px}
+.map-toolbar{min-height:48px;flex-wrap:wrap;padding:5px 8px;justify-content:flex-start}
+.segmented button{padding:8px 7px;font-size:10px}
+.map-settings{font-size:9px;padding:8px}
+.map-stage{height:min(82vw,350px)}
+.guidance-card{grid-template-columns:1fr;gap:10px}
+.panel-title,.panel-description,.guidance-status,.progress-stats,.progress-track,.simulation-controls,.device-note,.secondary-button{grid-column:auto;grid-row:auto}
+.profile-body{height:112px}
+.profile-footer{font-size:7px;gap:6px}
+.quality{font-size:8px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Map source controls share the existing settings form hierarchy. */
 #settings-dialog{max-height:90vh;overflow:auto}#settings-dialog select,#segment{width:100%;padding:10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit}#settings-error{color:#a63e2e;font-size:12px;line-height:1.6}#settings-dialog .checkbox-label{display:flex;align-items:center;gap:8px}#settings-dialog input[type=checkbox]{width:auto}#segment-field{display:block;margin:12px 0;font-size:11px;color:#52594b}#segment-field select{margin-top:6px;font-size:11px}#segment-field[hidden]{display:none}#settings-dialog a{color:#51663d}.map-label{max-width:calc(100% - 75px);line-height:1.6}
