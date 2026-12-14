@@ -6,12 +6,21 @@ import { timingSafeEqual } from 'node:crypto';
  // Quota alerts: warning/critical thresholds per limit, emitted once per (scope,level) per window,
  // surfaced through /api/usage and forwarded to `onAlert` (default: structured stderr log).
  const ALERT_RING=20;
+ // Assistant system prompt (R-201): route Q&A + track analysis, Chinese, no fabricated values.
+ const ASSISTANT_SYSTEM=`你是「山径 RIDGELINE」路线助手，面向登山徒步场景。
+用户提供一条路线的结构化统计数据（距离、爬升、下降、最高海拔、难度、预计耗时、航点等，可能为空或不完整）以及一个问题。
+规则：
+1. 只依据给定统计与常识性徒步知识回答，绝不编造未提供的数值、路段或事实；缺少数据时明确说明缺什么。
+2. 回答用中文，简洁，先结论后依据；涉及耗时/难度时说明所按估算规则口径。
+3. 用户问题超出路线与轨迹分析范围时，直接说明并给出本助手能分析的范围。
+4. 不要输出代码块或 JSON，除非用户明确要求。`;
  // Thresholds are fractions of the matching limit when <=1 (0.8 = 80%), absolute counts when >1.
  const threshold=(v,fallback)=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:fallback;};
 export function createApp(options={}) {
  const {key='',secret='',adminToken='',origins=[],perMinute=180,dailyLimit=20000,fetchImpl=fetch,now=Date.now,dist=resolve('dist'),
   perMinuteWarning=threshold(options.perMinuteWarning,0.8),perMinuteCritical=threshold(options.perMinuteCritical,1),
   dailyWarning=threshold(options.dailyWarning,0.8),dailyCritical=threshold(options.dailyCritical,1),
+  llmApiKey='',llmBaseUrl='https://api.deepseek.com',llmModel='deepseek-chat',
   onAlert=options.onAlert===undefined?(alert=>console.error('[quota-alert]',JSON.stringify(alert))):options.onAlert}=options;
  const targets=new Map([['/v4/map/styles','https://webapi.amap.com/v4/map/styles'],['/v3/vectormap','https://fmap01.amap.com/v3/vectormap']]);
  let day='',used=0;const clients=new Map();
@@ -26,7 +35,7 @@ export function createApp(options={}) {
   const alert={ts:new Date(now()).toISOString(),scope,level,threshold:at,ratio:at/(scope==='day'?dailyLimit:perMinute),used:usage,limit:scope==='day'?dailyLimit:perMinute,day};
   if(!fired.has(scope+':'+level)){fired.add(scope+':'+level);alertLog.push(alert);if(alertLog.length>ALERT_RING)alertLog.shift();if(onAlert)onAlert(alert);}
  };
- const stats={startedAt:new Date(now()).toISOString(),proxyRequests:0,upstreamRequests:0,upstreamBytes:0,rejected:0,upstreamErrors:0};
+ const stats={startedAt:new Date(now()).toISOString(),proxyRequests:0,upstreamRequests:0,upstreamBytes:0,rejected:0,upstreamErrors:0,assistantRequests:0,assistantRejected:0,assistantErrors:0};
  const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
  const authorized=req=>{const actual=Buffer.from(req.headers.authorization??''),expected=Buffer.from(`Bearer ${adminToken}`);return !!adminToken&&actual.length===expected.length&&timingSafeEqual(actual,expected);};
  const accept=req=>{
@@ -47,9 +56,39 @@ export function createApp(options={}) {
   if(dayLevel)emitAlert('day',dayLevel,used+1,limits.day);
   if(bucket.count>=perMinute||used>=dailyLimit){res.setHeader('Retry-After',used>=dailyLimit?'3600':'60');return false;}
   bucket.count++;used++;return true;
- };
+ };  const readBody=(req,limit)=>new Promise((resolveBody,rejectBody)=>{const chunks=[];let size=0;req.on('data',c=>{size+=c.length;if(size>limit){rejectBody(new Error('body_too_large'));req.destroy();}else chunks.push(c);});req.on('end',()=>resolveBody(Buffer.concat(chunks).toString('utf8')));req.on('error',rejectBody);});
+  // R-201 assistant: POST /api/assistant {question,route?} -> {answer,model,usage}.
+  // The provider key stays inside this process; only whitelisted route stats go upstream.
+  const ASSISTANT_ROUTE_FIELDS=['name','distance','ascent','descent','maxElevation','difficulty','estimatedHours','waypoints'];
+  async function handleAssistant(req,res){
+   if(!accept(req)){json(res,403,{error:'assistant_request_denied'});return;}
+   let body;
+   try{const raw=await readBody(req,16384);body=JSON.parse(raw||'{}');}catch{json(res,400,{error:'bad_request_body'});return;}
+   if(!body||typeof body!=='object'||Array.isArray(body)){json(res,400,{error:'bad_request_body'});return;}
+   const question=typeof body.question==='string'?body.question.trim():'';
+   if(!llmApiKey){json(res,503,{error:'assistant_not_configured'});return;}
+   if(!question||question.length>2000){json(res,400,{error:'question_invalid'});return;}
+   if(!budget(req,res)){stats.assistantRejected++;json(res,429,{error:'rate_limit_exceeded'});return;}
+   stats.assistantRequests++;
+   const source=body.route&&typeof body.route==='object'&&!Array.isArray(body.route)?body.route:{};
+   const context={};
+   for(const field of ASSISTANT_ROUTE_FIELDS){const value=source[field];if(value===undefined)continue;if(value===null||typeof value==='string'||typeof value==='number'||typeof value==='boolean'||Array.isArray(value))context[field]=value;}
+   const messages=[{role:'system',content:ASSISTANT_SYSTEM},{role:'user',content:`路线统计（JSON）：${JSON.stringify(context)}\n问题：${question}`}];
+   try{
+    const result=await fetchImpl(llmBaseUrl.replace(/\/$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${llmApiKey}`},body:JSON.stringify({model:llmModel,messages,max_tokens:600}),signal:AbortSignal.timeout(60000)});
+    if(!result.ok){stats.assistantErrors++;json(res,502,{error:'assistant_upstream_failed'});return;}
+    const data=await result.json().catch(()=>({}));
+    const answer=data&&data.choices&&data.choices[0]&&data.choices[0].message&&typeof data.choices[0].message.content==='string'?data.choices[0].message.content.trim():'';
+    if(!answer){stats.assistantErrors++;json(res,502,{error:'assistant_empty_answer'});return;}
+    json(res,200,{answer,model:llmModel,usage:data.usage??null,scope:'This process only; assistant requests, not provider billing totals.'});
+   }catch{stats.assistantErrors++;json(res,502,{error:'assistant_upstream_unavailable'});}
+  }
+
+
  async function handle(req,res){
   const url=new URL(req.url,'http://localhost');
+  if(req.method==='POST'&&url.pathname==='/api/assistant'){await handleAssistant(req,res);return;}
+
   if(req.method!=='GET'){json(res,405,{error:'method_not_allowed'});return;}
   if(url.pathname==='/api/health'){json(res,200,{ok:true});return;}
   if(url.pathname==='/api/map-config'){json(res,200,{amap:{enabled:!!key&&!!secret,key:key&&secret?key:undefined,serviceHost:'/_AMapService'}});return;}

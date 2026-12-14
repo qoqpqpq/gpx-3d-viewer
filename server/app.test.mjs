@@ -57,3 +57,23 @@ test('quota alert state recovers after the UTC day rolls over',async t=>{
  assert.equal(usage.day,'2026-09-29');assert.ok(usage.dayRequests>=1);
  const dayAlerts=usage.alerts.filter(a=>a.scope==='day');assert.ok(dayAlerts.length>=1);assert.equal(dayAlerts[dayAlerts.length-1].day,'2026-09-29');
 });
+test('assistant: configured provider answers route Q&A without leaking the key',async t=>{
+ const calls=[];const f=await fixture(t,{llmApiKey:'llm-secret',fetchImpl:async(url,opts)=>{calls.push({url:new URL(url),opts});return new Response(JSON.stringify({choices:[{message:{content:'结论：约 12 公里，爬升 800 米。'}}],usage:{total_tokens:42}}),{headers:{'content-type':'application/json'}});}});
+ const resp=await f.get('/api/assistant',{method:'POST',headers:{'content-type':'application/json',origin:'https://app.example'},body:JSON.stringify({question:'这条路线多长？',route:{name:'白云山',distance:12,ascent:800,waypoints:['起点','顶']}})});
+ assert.equal(resp.status,200);const data=await resp.json();assert.equal(data.answer,'结论：约 12 公里，爬升 800 米。');assert.equal(data.model,'deepseek-chat');
+ assert.equal(calls[0].url.hostname,'api.deepseek.com');assert.equal(calls[0].opts.headers.Authorization,'Bearer llm-secret');
+ const sent=JSON.parse(calls[0].opts.body);assert.ok(sent.messages[1].content.includes('白云山'));assert.ok(!sent.messages[1].content.includes('server-secret'));
+ const usage=await (await f.get('/api/usage',{headers:{authorization:'Bearer admin-test'}})).json();assert.equal(usage.assistantRequests,1);
+});
+test('assistant: missing key, invalid question, disallowed origin, and rate limit are explicit',async t=>{
+ const f=await fixture(t,{llmApiKey:'',fetchImpl:async()=>new Response(JSON.stringify({choices:[{message:{content:'x'}}]}),{headers:{'content-type':'application/json'}})});
+ const origin={origin:'https://app.example'};
+ assert.equal((await f.get('/api/assistant',{method:'POST',headers:{'content-type':'application/json',...origin},body:'{}'})).status,503);
+ const g=await fixture(t,{llmApiKey:'k',fetchImpl:async()=>new Response(JSON.stringify({choices:[{message:{content:'x'}}]}),{headers:{'content-type':'application/json'}})});
+ assert.equal((await g.get('/api/assistant',{method:'POST',headers:{'content-type':'application/json',...origin},body:JSON.stringify({question:''})})).status,400);
+ assert.equal((await g.get('/api/assistant',{method:'POST',headers:{'content-type':'application/json',origin:'https://evil.example'},body:JSON.stringify({question:'hi'})})).status,403);
+ const h=await fixture(t,{perMinute:1,llmApiKey:'k',fetchImpl:async()=>new Response(JSON.stringify({choices:[{message:{content:'x'}}]}),{headers:{'content-type':'application/json'}})});
+ const ok=await h.get('/api/assistant',{method:'POST',headers:{'content-type':'application/json',...origin},body:JSON.stringify({question:'hi'})});
+ assert.equal(ok.status,200);
+ assert.equal((await h.get('/api/assistant',{method:'POST',headers:{'content-type':'application/json',...origin},body:JSON.stringify({question:'hi'})})).status,429);
+});
