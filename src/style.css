@@ -70,3 +70,16 @@ html,body{overflow-x:hidden}
 .quota-meta{display:flex;justify-content:space-between;font-size:9px;color:#9aa88a;margin-bottom:4px}
 .quota-alerts{font-size:10px;color:#b75a39;margin:8px 0 0;line-height:1.6}
 .quota-scope{font-size:9px;color:#a3ad96;margin:9px 0 0;line-height:1.6}
+/* R-201 路线助手（对话面板） */
+#assistant-dialog{max-width:min(560px,94vw);padding:20px}
+.assistant-context{font-size:11px;color:#5d6b52;background:#f8faf3;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;line-height:1.55}
+.assistant-messages{display:flex;flex-direction:column;gap:8px;max-height:50vh;min-height:120px;overflow-y:auto;padding:2px;margin-bottom:12px}
+.assistant-msg{max-width:86%;padding:9px 12px;border-radius:12px;line-height:1.55;font-size:13px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.assistant-msg.user{align-self:flex-end;background:var(--green);color:#f2f6e8;border-bottom-right-radius:4px}
+.assistant-msg.assistant{align-self:flex-start;background:#eef0e5;color:#2c332a;border-bottom-left-radius:4px}
+.assistant-msg.note{align-self:center;color:#97a08d;font-size:11px;font-style:italic}
+.assistant-form{display:flex;gap:8px}
+.assistant-form input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.assistant-form input:focus{border-color:#a9c87e;outline:none}
+.assistant-form .primary-button{flex-shrink:0}
+@media(max-width:520px){#assistant-dialog{max-width:96vw;padding:14px}.assistant-messages{max-height:52vh}.assistant-form{flex-direction:column}.assistant-form .primary-button{width:100%}}
